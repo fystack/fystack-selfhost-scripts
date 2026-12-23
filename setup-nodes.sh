@@ -18,7 +18,6 @@ NC='\033[0m' # No Color
 
 # Script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Configuration variables
 NUM_NODES=${NUM_NODES:-3}
@@ -93,7 +92,7 @@ check_prerequisites() {
     log_info "Pulling mpcium-cli Docker image ($MPCIUM_CLI_IMAGE)..."
     if ! docker pull "$MPCIUM_CLI_IMAGE" > /dev/null 2>&1; then
         log_error "Failed to pull mpcium-cli image: $MPCIUM_CLI_IMAGE"
-        log_error "Make sure you are logged in: docker login -u fystacklabs"
+        log_error "Check your internet connection and that Docker is running"
         exit 1
     fi
 
@@ -253,8 +252,8 @@ generate_event_initiator() {
             log_error "Mismatch detected between event_initiator.key and pk_raw in main config!"
             log_error "This will cause signature verification failures."
             log_error "Please either:"
-            log_error "  1. Delete dev/node-configs/event_initiator.* files and re-run"
-            log_error "  2. Set pk_raw to empty string in dev/config.yaml and re-run"
+            log_error "  1. Delete node-configs/event_initiator.* files and re-run"
+            log_error "  2. Set pk_raw to empty string in config.yaml and re-run"
             exit 1
         fi
     else
@@ -555,7 +554,7 @@ print_summary() {
     echo
     log_info "🚀 Next steps:"
     if [ "$DEPLOYMENT_TYPE" = "docker" ]; then
-        echo "  1. Start Docker infrastructure: cd dev && docker compose up -d"
+        echo "  1. Start Docker infrastructure: docker compose up -d"
         echo "  2. Peers will be auto-registered via --peers flag on node startup"
         echo "  3. Check logs: docker compose logs -f mpcium0"
     else

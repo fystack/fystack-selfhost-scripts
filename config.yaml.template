@@ -1,0 +1,230 @@
+name: Apex API
+version: 0.0.3
+environment: dev
+production_mode: false
+consul:
+  address: "consul:8500"
+nats:
+  url: "nats://nats-server_fystack:4222"
+db:
+  postgres:
+    host: "postgres"
+    user: "postgres"
+    dbname: "custody"
+    port: 5432
+    password: "mysecretpassword"
+    sslmode: ""
+
+cookie:
+  same_site: strict
+
+app:
+  root_url: http://localhost:8015
+  sign_in_url: http://localhost:8015/auth
+  sign_up_url: http://localhost:8015/auth/sign-up
+  workspace_url: http://localhost:8015/auth/workspace
+  checkout_url: http://localhost:8015/checkout
+  reset_url: http://localhost:8015/auth/reset-password
+  email_verification_url: http://localhost:8015/auth/verify-email
+  cli_auth_url: http://localhost:8015/auth/cli
+  sessions_url: http://localhost:8015/active-sessions
+  api_key_activity_url: http://localhost:8015/api-key/activity
+
+oauth2:
+  google: # placeholders, replace to use Google sign-in; Apex does not start if client_secret is empty
+    client_id: "REPLACE_ME"
+    client_secret: "REPLACE_ME"
+    callback_url: "http://localhost:8150/api/v1/authentication/google/callback"
+
+redis:
+  address: "redis:6379"
+  password: "6s9H5G9o4p5Fz25K9RyWd6eOryU8nQ"
+
+jwt:
+  secret: a9cb1255ea2bb890cc79c12a4fb93499
+
+email:
+  # Email is off while providers is empty: users sign in without verifying their address.
+  # To turn it on, list a provider (resend, mailjet, ses or smtp) and fill in its section.
+  providers: []
+  require_verification: true
+  sender_name: "Fystack" # Replace with your company name
+  sender_email: "noreply@example.com" # Replace with your email
+  resend:
+    api_key: ""
+  smtp:
+    host: ""
+    port: 587
+    username: ""
+    password: ""
+    starttls: true
+
+cors:
+  allow_origins: http://localhost:8015
+  # allow_origins: "*"
+
+port: 8150
+
+price_refresh_period: 25m
+price_cache_duration: 30m # if no refresh then the price is still available for at least 5 more minutes
+price_refresh_on_start: true
+gas_data_cache_duration: 10s
+
+wallet:
+  mpc:
+    mpcium_version: 0.4.1
+    tss_lib_version: 3.0.1
+    threshold: 2
+  standard:
+    version: 1.0.0
+
+price_providers:
+  binance: # default, needs no API key
+    # Where api.binance.com is blocked (e.g. US servers), use https://data-api.binance.vision/api/v3/ticker/price
+    endpoint: "https://api.binance.com/api/v3/ticker/price"
+  dexscreener:
+    endpoint: "https://api.dexscreener.com/latest/dex/search"
+  coinmarketcap: # optional, for tokens not listed on Binance; off while api_key is empty
+    endpoint: "https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest"
+    api_key: ""
+  codex: # optional
+    endpoint: "https://graph.defined.fi/graphql"
+    api_key: ""
+
+encryption_key: 82441c6785f53e02dbf97db9db2107ad # 16 bytes, replace with your value
+
+# To use another network, set enabled to true here and add its name to SEED_NETWORKS in .env.
+networks:
+  ETHER_SEPOLIA_TESTNET:
+    enabled: true
+    wss_enabled: true # finds deposits over websocket; the provider needs a wss address
+    providers:
+      - name: "publicnode"
+        http: "https://ethereum-sepolia-rpc.publicnode.com"
+        wss: "wss://ethereum-sepolia-rpc.publicnode.com"
+  BASE_SEPOLIA_TESTNET:
+    enabled: true
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://base-sepolia-rpc.publicnode.com"
+        wss: "wss://base-sepolia-rpc.publicnode.com"
+  TRON_SHASTA_TESTNET:
+    enabled: true
+    rpc_nodes:
+      - url: "https://api.shasta.trongrid.io/"
+  BSC_TESTNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://bsc-testnet-rpc.publicnode.com"
+        wss: "wss://bsc-testnet-rpc.publicnode.com"
+  POLYGON_TESTNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://polygon-amoy-bor-rpc.publicnode.com"
+        wss: "wss://polygon-amoy-bor-rpc.publicnode.com"
+  ETHEREUM_MAINNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://ethereum-rpc.publicnode.com"
+        wss: "wss://ethereum-rpc.publicnode.com"
+  BASE_MAINNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://base-rpc.publicnode.com"
+        wss: "wss://base-rpc.publicnode.com"
+  POLYGON_MAINNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://polygon-bor-rpc.publicnode.com"
+        wss: "wss://polygon-bor-rpc.publicnode.com"
+  BSC_MAINNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://bsc-rpc.publicnode.com"
+        wss: "wss://bsc-rpc.publicnode.com"
+  TRON_MAINNET: # also enable tron_mainnet in config.indexer.yaml
+    enabled: false
+    rpc_nodes:
+      - url: "https://tron-rpc.publicnode.com/" # TronGrid needs an API key on mainnet
+
+mpc:
+  signer:
+    type: "local" # Options: "local" or "kms"
+    local:
+      pk_raw: ""
+      encrypted_pk_path: "event_initiator.key.age"
+      encrypted_pk_password: ""
+
+secret_store:
+  type: "config"
+  # type: "aws"
+  config:
+    region: ap-southeast-1
+    prefix: ""
+    endpoint: http://localhost:4566
+    access_key_id: test
+    secret_access_key: test
+  memguard_enclave:
+    enabled: true
+    encrypt_critical: true
+
+address_risk_providers:
+  webacy:
+    api_key: "" # get the api key https://docs.webacy.com/reference/webacy-api-overview
+
+system_admins:
+  - "admin@example.com" # Replace with system admin email(s)
+
+logging:
+  mode: "stdout" # Options: "file", "stdout", "both"
+  format: "json" # Options: "json", "pretty"
+  blockchain:
+    enabled: true
+    stdout: true
+  api:
+    enabled: true
+    stdout: true
+  sweeper:
+    enabled: true
+    stdout: true
+
+ha:
+  enabled: false # single API instance
+
+grace_shutdown_period: 15s
+
+rate_limit:
+  requests_per_minute: 300 # per IP
+  auth_rate_limit_enabled: true
+
+http:
+  # Behind a reverse proxy, list its address here (e.g. "172.16.0.0/12"). Otherwise every
+  # user shares the proxy's IP and one rate limit.
+  trusted_proxy_cidrs: []
+
+webauthn: # passkeys; use your UI's domain when you change it
+  rp_display_name: "Fystack"
+  rp_id: "localhost"
+  rp_origins:
+    - "http://localhost:8015"
+
+# Generate private key using: openssl rand -hex 32
+integrity:
+  signer:
+    version: 1
+    type: "ed25519" # Options: "ed25519" or "kms"
+    ed25519:
+      private_key: "" # 32 byte ed25519 seed (64 hex characters) - Generate using: openssl rand -hex 32

@@ -1,5 +1,9 @@
 env: "development"
 version: "1.0.0"
+logging:
+  mode: "stdout" # the container cannot write log files
+  format: "pretty"
+
 # Global defaults - applies to all chains unless overridden
 defaults:
   from_latest: true
@@ -17,13 +21,29 @@ defaults:
 
 chains:
   tron_testnet:
-    network_id: "bc75c4b8-f7b6-4f2f-a79a-5d3a7084f0c1"
+    enabled: true
+    network_id: "TRON_SHASTA_TESTNET"
     internal_code: "TRON_SHASTA_TESTNET"
     type: "tron"
     start_block: 58083393
     poll_interval: "8s"
     nodes:
       - url: "https://api.shasta.trongrid.io/"
+    client:
+      max_retries: 5
+      retry_delay: "10s"
+    throttle:
+      rps: 5
+      burst: 8
+
+  tron_mainnet:
+    enabled: false
+    network_id: "TRON_MAINNET"
+    internal_code: "TRON_MAINNET"
+    type: "tron"
+    poll_interval: "8s"
+    nodes:
+      - url: "https://tron-rpc.publicnode.com/" # TronGrid needs an API key on mainnet
     client:
       max_retries: 5
       retry_delay: "10s"

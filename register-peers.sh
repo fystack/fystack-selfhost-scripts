@@ -17,7 +17,6 @@ NC='\033[0m' # No Color
 
 # Script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Detect OS for sed compatibility
 if [[ "$OSTYPE" == "darwin"* ]]; then
@@ -27,7 +26,7 @@ else
 fi
 
 # MPCIUM CLI binary path
-MPCIUM_CLI="$PROJECT_ROOT/mpcium-cli"
+MPCIUM_CLI="$SCRIPT_DIR/mpcium-cli"
 NODE_CONFIGS_DIR="$SCRIPT_DIR/node-configs"
 
 # Logging functions
@@ -123,8 +122,8 @@ print_summary() {
     log_info "Next steps:"
     echo "  1. Check that all MPCIUM nodes are running: docker-compose ps"
     echo "  2. Check node logs: docker-compose logs -f mpcium0"
-    echo "  3. Access Consul UI: http://localhost:8500"
-    echo "  4. Access NATS monitoring: http://localhost:8222"
+    echo "  3. Access Consul UI: http://localhost:8501"
+    echo "  4. Access NATS monitoring: http://localhost:8223"
     echo
 }
 

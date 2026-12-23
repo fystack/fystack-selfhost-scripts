@@ -1,10 +1,6 @@
-node0/
-node1/
-node2/
-peers.json
-event_initiator.key
-event_initiator.identity.json
-dev/node-configs/config.yaml
+/config.yaml
+/config.indexer.yaml
+/node-configs/
+/.env
 cookies.txt
-dev/config.yaml
-dev/config.rescanner.yaml
+settings.local.json

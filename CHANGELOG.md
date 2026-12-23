@@ -245,3 +245,47 @@ docker compose pull migrate apex
 docker compose up -d --no-deps --force-recreate migrate
 docker compose up -d --no-deps --force-recreate apex
 ```
+
+## v0.2.0
+
+One setup for the Community edition, on public images. No Docker login is needed.
+
+| Service            | Image                                  |
+| ------------------ | -------------------------------------- |
+| migrate            | `fystackio/apex-migrate:0.6.0`         |
+| apex               | `fystackio/apex-ce:0.6.0`              |
+| UI                 | `fystackio/fystack-ui-ce:0.6.0`        |
+| mpcium             | `fystackio/mpcium:0.4.1`               |
+| multichain-indexer | `fystackio/multichain-indexer:1.1.0`   |
+
+- The files in `dev/` moved to the project root. `prod/` is removed.
+- MongoDB is removed: Apex no longer uses it.
+- The rescanner is removed: it only served Solana, which the Community edition does not support.
+- `config.yaml`: removed `db.mongo`, `SOL_DEVNET` and `telegram`; `email.resend_api_key` is now `email.resend.api_key` with `email.providers`; added `ha`, `rate_limit`, `http` and `webauthn`. Links now point to the UI on port 8015.
+- Prices come from Binance by default, so a CoinMarketCap API key is no longer required.
+- `config.indexer.yaml`: `network_id` now takes the network code, such as `TRON_SHASTA_TESTNET`, instead of a UUID. Configs with the correct UUID still work. Network codes need the `apex-ce:0.6.0` image published on 2026-12-23 or later: run `docker compose pull apex` before you change them. The old TRON Shasta UUID was wrong, so deposits were ignored.
+- `fystack-ignite.sh` now waits until the API and the MPC nodes are ready. A wallet created before that was never completed.
+- **Key shares are now kept in volumes.** Before, each node wrote them inside its container, and the volume stayed empty. Recreating a node container, by `docker compose down` or by changing its image, deleted them. Automatic node backups also failed, because the nodes could not write to the backup volume.
+- **`docker compose down` keeps your data.** PostgreSQL, Consul, Redis and NATS have named volumes. The MPC nodes keep each wallet's key info in Consul and cannot sign without it.
+- `fystack-ignite.sh` keeps `node-configs/` when key shares exist, so running it again is safe. `--skip-setup` still works.
+- PostgreSQL is pinned to version 19.
+- All supported networks are in the config templates. The indexer follows `enabled` in `config.indexer.yaml`; the `CHAINS` variable is no longer used.
+
+### Upgrade from an older version
+
+> [!WARNING]
+> Until step 3 has finished, your key shares exist only inside the `mpcium-node0`, `mpcium-node1` and `mpcium-node2` containers. Do not run `docker compose down`, `docker compose up` or `docker rm`, and do not prune containers.
+
+1. Stop the nodes, then back up the key shares and the database:
+
+   ```bash
+   docker stop mpcium-node0 mpcium-node1 mpcium-node2
+   for i in 0 1 2; do docker cp mpcium-node$i:/app/node$i ./backup-node$i; done
+   docker exec postgres_fystack pg_dump -U postgres custody > backup-custody.sql
+   ```
+
+2. Get this version, then move `dev/node-configs/` and `dev/.env` to the project root. Copy the new config templates and carry over your own values. Keep `encryption_key`, `jwt.secret`, `mpc.signer` and `integrity.signer` exactly as they were.
+3. Run `./fystack-ignite.sh`. It copies the key shares, the database and the Consul data into the volumes, and leaves the old database and Consul volumes in place.
+4. Remove the old containers: `docker compose up -d --remove-orphans`.
+
+The script stops without changing the database if it was made by another PostgreSQL version. In that case, restore `backup-custody.sql` into the new one. Upgrading from a version before v0.2.0 has not been tested.
