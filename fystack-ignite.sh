@@ -25,12 +25,13 @@ NC='\033[0m' # No Color
 
 # Script directory and paths
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEV_DIR="$SCRIPT_DIR/dev"
-SETUP_SCRIPT="$DEV_DIR/setup-nodes.sh"
-DOCKER_COMPOSE_FILE="$DEV_DIR/docker-compose.yaml"
+SETUP_SCRIPT="$SCRIPT_DIR/setup-nodes.sh"
+DOCKER_COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yaml"
 
 # Configuration
 WAIT_FOR_SERVICES=${WAIT_FOR_SERVICES:-5}   # Time to wait for services to start
+MPCIUM_READY_TIMEOUT=${MPCIUM_READY_TIMEOUT:-600}   # Seconds to wait for MPCIUM nodes to be ready
+APEX_URL="http://localhost:8150/health"
 declare -a MPCIUM_NODE_INDEXES=()
 
 # Sensitive data masking function
@@ -177,7 +178,7 @@ make_executable() {
 }
 
 discover_mpcium_nodes() {
-    local nodes_dir="$DEV_DIR/node-configs"
+    local nodes_dir="$SCRIPT_DIR/node-configs"
     
     if [ ! -d "$nodes_dir" ]; then
         log_error "node-configs directory not found at: $nodes_dir"
@@ -208,7 +209,7 @@ show_service_logs() {
     local service="$1"
     local logs
     
-    logs="$( (cd "$DEV_DIR" && docker compose logs --tail=50 "$service" 2>&1) || true )"
+    logs="$( (cd "$SCRIPT_DIR" && docker compose logs --tail=50 "$service" 2>&1) || true )"
     
     if [ -n "$logs" ]; then
         log_info "Recent logs for $service:"
@@ -259,6 +260,8 @@ check_prerequisites() {
     local required_files=(
         "$SETUP_SCRIPT:setup-nodes.sh"
         "$DOCKER_COMPOSE_FILE:docker-compose.yaml"
+        "$SCRIPT_DIR/config.yaml:config.yaml (copy it from config.yaml.template)"
+        "$SCRIPT_DIR/config.indexer.yaml:config.indexer.yaml (copy it from config.indexer.yaml.template)"
     )
     
     for file_info in "${required_files[@]}"; do
@@ -271,7 +274,7 @@ check_prerequisites() {
     done
     
     # Check if required tools are available
-    for tool in docker jq; do
+    for tool in docker jq curl; do
         if ! command -v $tool &> /dev/null; then
             log_error "$tool is required but not installed or not in PATH."
             exit 1
@@ -293,7 +296,7 @@ check_prerequisites() {
 run_setup_nodes() {
     log_info "Step 1: Generating MPCIUM node configurations..."
     
-    cd "$DEV_DIR"
+    cd "$SCRIPT_DIR"
     
     if [ -d "node-configs" ] && [ "$(ls -A node-configs 2>/dev/null)" ]; then
         log_warning "Existing node-configs directory found. Overwriting existing configurations."
@@ -309,13 +312,13 @@ run_setup_nodes() {
 start_docker_services() {
     log_info "Step 2: Starting Docker Compose services (excluding MPCIUM nodes)..."
 
-    cd "$DEV_DIR"
+    cd "$SCRIPT_DIR"
 
     log_info "Starting infrastructure services with docker compose..."
     log_warning "This may take a few minutes if Docker images need to be pulled. Please wait..."
 
     local output
-    output=$(docker compose up -d migrate apex rescanner postgres redis mongo nats-server consul multichain-indexer fystack-ui-community 2>&1)
+    output=$(docker compose up -d migrate apex postgres redis nats-server consul multichain-indexer fystack-ui-community 2>&1)
     local exit_code=$?
 
     local masked_output=$(mask_output "$output")
@@ -343,7 +346,7 @@ start_docker_services() {
 start_mpcium_nodes() {
     log_info "Step 3: Starting MPCIUM nodes (peers auto-registered via --peers flag)..."
 
-    cd "$DEV_DIR"
+    cd "$SCRIPT_DIR"
 
     MPCIUM_NODE_INDEXES=()
     while IFS= read -r line; do
@@ -380,7 +383,7 @@ start_mpcium_nodes() {
 restart_apex_service() {
     log_info "Step 4: Restarting apex service with updated configuration..."
     
-    cd "$DEV_DIR"
+    cd "$SCRIPT_DIR"
     
     execute_command \
         "Stopping apex service..." \
@@ -399,6 +402,45 @@ restart_apex_service() {
     
     # Check apex service status
     check_service_running "apex" "Apex service is running with updated configuration" "Apex service failed to start"
+}
+
+# New nodes spend a minute or more generating key material. A wallet created before they
+# are ready is never completed.
+wait_for_mpcium_ready() {
+    log_info "Waiting for MPCIUM nodes to generate key material (can take a few minutes on first start)..."
+
+    local deadline=$((SECONDS + MPCIUM_READY_TIMEOUT))
+    local index container started_at
+    for index in "${MPCIUM_NODE_INDEXES[@]}"; do
+        container="mpcium-node$index"
+        started_at=$(docker inspect "$container" --format='{{.State.StartedAt}}')
+        until docker logs --since "$started_at" "$container" 2>&1 | grep "KeygenConsumer: All peers are ready" > /dev/null; do
+            if [ $SECONDS -ge $deadline ]; then
+                log_error "$container was not ready after $MPCIUM_READY_TIMEOUT seconds"
+                show_service_logs "mpcium$index"
+                exit 1
+            fi
+            sleep 2
+        done
+        log_success "$container is ready"
+    done
+}
+
+wait_for_apex() {
+    log_info "Waiting for the Apex API to respond..."
+
+    local attempt
+    for attempt in $(seq 1 30); do
+        if curl -sf -o /dev/null --max-time 2 "$APEX_URL"; then
+            log_success "Apex API is responding"
+            return 0
+        fi
+        sleep 2
+    done
+
+    log_error "Apex API did not respond at $APEX_URL"
+    show_service_logs "apex"
+    exit 1
 }
 
 print_summary() {
@@ -424,15 +466,14 @@ print_summary() {
     log_info "🌐 Services available:"
     echo "  - Apex API: http://localhost:8150"
     echo "  - FyStack UI: http://localhost:8015"
-    echo "  - Consul UI: http://localhost:8500"
-    echo "  - NATS Monitoring: http://localhost:8222"
+    echo "  - Consul UI: http://localhost:8501"
+    echo "  - NATS Monitoring: http://localhost:8223"
     for index in "${MPCIUM_NODE_INDEXES[@]}"; do
         local port=$((8080 + index))
         echo "  - MPCIUM Node $index: http://localhost:$port"
     done
-    echo "  - Redis: localhost:6379"
-    echo "  - PostgreSQL: localhost:5432"
-    echo "  - MongoDB: localhost:27017"
+    echo "  - Redis: localhost:6380"
+    echo "  - PostgreSQL: localhost:5433"
     echo
     log_info "📊 Service status:"
     local docker_status=$(docker compose ps)
@@ -442,9 +483,8 @@ print_summary() {
     echo
     log_info "📝 Useful commands:"
     echo "  - View logs: docker compose logs -f [service_name]"
-    echo "  - Stop services: docker compose down"
-    echo "  - Restart services: docker compose restart"
-    echo "  - Update configs: ./dev/setup-nodes.sh"
+    echo "  - Stop services: docker compose stop ('down' deletes the database)"
+    echo "  - Start again: ./fystack-ignite.sh --skip-setup"
     echo
 }
 
@@ -503,6 +543,8 @@ main() {
     
     start_docker_services
     start_mpcium_nodes
+    wait_for_apex
+    wait_for_mpcium_ready
     
     print_summary
 }

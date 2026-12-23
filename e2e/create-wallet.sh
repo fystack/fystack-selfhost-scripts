@@ -19,6 +19,13 @@ echo "========================================="
 # Clean up any existing cookies file
 rm -f $COOKIES_FILE
 
+require_success() {
+  if ! echo "$2" | jq -e '.success == true' > /dev/null 2>&1; then
+    echo "❌ Error: $1 failed"
+    exit 1
+  fi
+}
+
 echo "📝 Step 1: User Registration"
 echo "----------------------------"
 REGISTER_RESPONSE=$(curl -s -X POST $BASE_URL/authentication/register \
@@ -34,16 +41,19 @@ echo ""
 
 echo "🔐 Step 2: User Sign-in"
 echo "-----------------------"
+CSRF_TOKEN=$(curl -s $BASE_URL/authentication/csrf-token -c $COOKIES_FILE | jq -r '.data.csrf_token')
+
 SIGNIN_RESPONSE=$(curl -s -X POST $BASE_URL/authentication/sign-in \
   -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF_TOKEN" \
   -d '{
     "email": "test@example.com",
     "password": "password@T123"
   }' \
-  -c $COOKIES_FILE \
-  -v)
+  -b $COOKIES_FILE -c $COOKIES_FILE)
 
 echo "Sign-in response: $SIGNIN_RESPONSE"
+require_success "Sign-in" "$SIGNIN_RESPONSE"
 echo ""
 
 echo "🏢 Step 3: Create Workspace"
@@ -76,6 +86,7 @@ SESSION_RESPONSE=$(curl -s -X POST $BASE_URL/authentication/start-session \
   -b $COOKIES_FILE -c $COOKIES_FILE)
 
 echo "Session response: $SESSION_RESPONSE"
+require_success "Session start" "$SESSION_RESPONSE"
 echo ""
 
 echo "💼 Step 5: Create MPC Wallet"
@@ -86,6 +97,18 @@ WALLET_RESPONSE=$(curl -s -X POST $BASE_URL/wallets \
   -b $COOKIES_FILE)
 
 echo "Wallet response: $WALLET_RESPONSE"
+require_success "Wallet creation" "$WALLET_RESPONSE"
+
+WALLET_ID=$(echo "$WALLET_RESPONSE" | jq -r '.data.wallet_id')
+echo "Waiting for the MPC nodes to generate the wallet keys..."
+for attempt in $(seq 1 30); do
+  STATUS_RESPONSE=$(curl -s $BASE_URL/wallets/$WALLET_ID -b $COOKIES_FILE)
+  if echo "$STATUS_RESPONSE" | jq -e '.success == true' > /dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+require_success "MPC key generation" "$STATUS_RESPONSE"
 echo ""
 
 echo "🎉 E2E Test Completed Successfully!"

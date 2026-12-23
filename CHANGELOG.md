@@ -245,3 +245,25 @@ docker compose pull migrate apex
 docker compose up -d --no-deps --force-recreate migrate
 docker compose up -d --no-deps --force-recreate apex
 ```
+
+## v0.2.0
+
+One setup for the Community edition, on public images. No Docker login is needed.
+
+| Service            | Image                                  |
+| ------------------ | -------------------------------------- |
+| migrate            | `fystackio/apex-migrate:0.6.0`         |
+| apex               | `fystackio/apex-ce:0.6.0`              |
+| UI                 | `fystackio/fystack-ui-ce:0.6.0`        |
+| mpcium             | `fystackio/mpcium:0.4.1`               |
+| multichain-indexer | `fystackio/multichain-indexer:1.1.0`   |
+
+- The files in `dev/` moved to the project root. `prod/` is removed.
+- MongoDB is removed: Apex no longer uses it.
+- The rescanner is removed: it only served Solana, which the Community edition does not support.
+- `config.yaml`: removed `db.mongo`, `SOL_DEVNET` and `telegram`; `email.resend_api_key` is now `email.resend.api_key` with `email.providers`; added `ha`, `rate_limit`, `http` and `webauthn`. Links now point to the UI on port 8015.
+- Prices come from Binance by default, so a CoinMarketCap API key is no longer required.
+- `config.indexer.yaml`: fixed the TRON Shasta `network_id`, which did not match the Apex database, so deposits were ignored.
+- `fystack-ignite.sh` now waits until the API and the MPC nodes are ready. A wallet created before that was never completed.
+
+**Upgrading an existing install has not been tested.** Back up PostgreSQL and the `dev_mpcium-node*` volumes first. Do not run `docker compose down`, and use `--skip-setup` so your node identities are kept.

@@ -14,26 +14,26 @@ db:
     port: 5432
     password: "mysecretpassword"
     sslmode: ""
-  mongo:
-    dsn: "mongodb://admin:password@mongo:27017"
-    database: "apex"
 
 cookie:
   same_site: strict
 
 app:
-  root_url: http://localhost:5174
-  sign_in_url: http://localhost:5174/auth
-  sign_up_url: http://localhost:5174/auth/sign-up
-  workspace_url: http://localhost:5174/auth/workspace
-  checkout_url: http://localhost:5174/checkout
-  reset_url: http://localhost:5174/auth/reset-password
-  email_verification_url: http://localhost:5174/auth/verify-email
-  cli_auth_url: http://localhost:5174/auth/cli
+  root_url: http://localhost:8015
+  sign_in_url: http://localhost:8015/auth
+  sign_up_url: http://localhost:8015/auth/sign-up
+  workspace_url: http://localhost:8015/auth/workspace
+  checkout_url: http://localhost:8015/checkout
+  reset_url: http://localhost:8015/auth/reset-password
+  email_verification_url: http://localhost:8015/auth/verify-email
+  cli_auth_url: http://localhost:8015/auth/cli
+  sessions_url: http://localhost:8015/active-sessions
+  api_key_activity_url: http://localhost:8015/api-key/activity
+
 oauth2:
-  google:
-    client_id: "123456789012-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com" # fake value, replace ith your value
-    client_secret: "GOCSPX-4fV8k9xYtQm2PZs1uHnR6" # fake value
+  google: # placeholders, replace to use Google sign-in; Apex does not start if client_secret is empty
+    client_id: "REPLACE_ME"
+    client_secret: "REPLACE_ME"
     callback_url: "http://localhost:8150/api/v1/authentication/google/callback"
 
 redis:
@@ -44,9 +44,20 @@ jwt:
   secret: a9cb1255ea2bb890cc79c12a4fb93499
 
 email:
-  resend_api_key: "<API_KEY>"
+  # Email is off while providers is empty: users sign in without verifying their address.
+  # To turn it on, list a provider (resend, mailjet, ses or smtp) and fill in its section.
+  providers: []
+  require_verification: true
   sender_name: "Fystack" # Replace with your company name
-  sender_email: "noreply@fystack.io" # Replace with your email
+  sender_email: "noreply@example.com" # Replace with your email
+  resend:
+    api_key: ""
+  smtp:
+    host: ""
+    port: 587
+    username: ""
+    password: ""
+    starttls: true
 
 cors:
   allow_origins: http://localhost:8015
@@ -61,24 +72,29 @@ gas_data_cache_duration: 10s
 
 wallet:
   mpc:
-    mpcium_version: 0.3.0
-    tss_lib_version: 2.0.0
+    mpcium_version: 0.4.1
+    tss_lib_version: 3.0.1
     threshold: 2
   standard:
     version: 1.0.0
 
 price_providers:
+  binance: # default, needs no API key
+    # Where api.binance.com is blocked (e.g. US servers), use https://data-api.binance.vision/api/v3/ticker/price
+    endpoint: "https://api.binance.com/api/v3/ticker/price"
   dexscreener:
     endpoint: "https://api.dexscreener.com/latest/dex/search"
-  coinmarketcap:
+  coinmarketcap: # optional, for tokens not listed on Binance; off while api_key is empty
     endpoint: "https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest"
     api_key: ""
-  codex:
+  codex: # optional
     endpoint: "https://graph.defined.fi/graphql"
     api_key: ""
 
 encryption_key: 82441c6785f53e02dbf97db9db2107ad # 16 bytes, replace with your value
 
+# The Community edition supports EVM and TRON networks. A network must also be in the
+# database: add its code to SEED_NETWORKS in docker-compose.yaml.
 networks:
   ETHER_SEPOLIA_TESTNET:
     enabled: true
@@ -94,10 +110,6 @@ networks:
       - name: "publicnode"
         http: "https://base-sepolia-rpc.publicnode.com"
         wss: "wss://base-sepolia-rpc.publicnode.com" # leave empty or remove if wss_enabled is false
-  SOL_DEVNET:
-    enabled: true
-    rpc_nodes:
-      - url: "https://api.devnet.solana.com"
   TRON_SHASTA_TESTNET:
     enabled: true
     rpc_nodes:
@@ -128,8 +140,7 @@ address_risk_providers:
     api_key: "" # get the api key https://docs.webacy.com/reference/webacy-api-overview
 
 system_admins:
-  - "mail1@gmail.com" # Replace with system admin email(s)
-  - "mail2@gmail.com"
+  - "admin@example.com" # Replace with system admin email(s)
 
 logging:
   mode: "stdout" # Options: "file", "stdout", "both"
@@ -144,10 +155,25 @@ logging:
     enabled: true
     stdout: true
 
-telegram:
-  bot_token: "" # specify your token
-  long_polling: true
-  bot_name: "<Your bot name, starting with the @ symbol>"
+ha:
+  enabled: false # single API instance
+
+grace_shutdown_period: 15s
+
+rate_limit:
+  requests_per_minute: 300 # per IP
+  auth_rate_limit_enabled: true
+
+http:
+  # Behind a reverse proxy, list its address here (e.g. "172.16.0.0/12"). Otherwise every
+  # user shares the proxy's IP and one rate limit.
+  trusted_proxy_cidrs: []
+
+webauthn: # passkeys; use your UI's domain when you change it
+  rp_display_name: "Fystack"
+  rp_id: "localhost"
+  rp_origins:
+    - "http://localhost:8015"
 
 # Generate private key using: openssl rand -hex 32
 integrity:

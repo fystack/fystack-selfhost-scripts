@@ -1,5 +1,9 @@
 env: "development"
 version: "1.0.0"
+logging:
+  mode: "stdout" # the container cannot write log files
+  format: "pretty"
+
 # Global defaults - applies to all chains unless overridden
 defaults:
   from_latest: true
@@ -17,7 +21,8 @@ defaults:
 
 chains:
   tron_testnet:
-    network_id: "bc75c4b8-f7b6-4f2f-a79a-5d3a7084f0c1"
+    enabled: true
+    network_id: "c5725221-fa98-4d6c-a6ca-8c5cd65cd884"
     internal_code: "TRON_SHASTA_TESTNET"
     type: "tron"
     start_block: 58083393
