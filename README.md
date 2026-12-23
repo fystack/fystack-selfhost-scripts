@@ -4,6 +4,8 @@ Scripts to run the Fystack Community edition on your own machine with Docker Com
 
 The Community edition is free, needs no license key, and supports EVM networks and TRON.
 
+Full documentation: [selfhost.fystack.io/docs](https://selfhost.fystack.io/docs).
+
 > [!WARNING]
 > This setup is for testing. The config templates contain passwords and keys that anyone can read in this repository, and all three key shares sit on one machine. Do not use it to hold real funds. For a production deployment, [talk to us](https://t.me/+IsRhPyWuOFxmNmM9).
 
@@ -95,7 +97,7 @@ Settings are in `config.yaml`. After a change, run `docker compose restart apex`
 
 ### Add a network
 
-The networks below are already in `config.yaml` with a public RPC node, switched off. To turn one on, for example BNB testnet:
+Each network has a code, such as `BSC_TESTNET`. Use the same code in `.env`, `config.yaml` and `config.indexer.yaml`. The networks below are already in `config.yaml` with a public RPC node, switched off. To turn one on, for example BNB testnet:
 
 1. In `config.yaml`, under `networks`, set `enabled: true` for `BSC_TESTNET`.
 2. In `.env`, list every network you want:
@@ -110,13 +112,15 @@ The networks below are already in `config.yaml` with a public RPC node, switched
    docker compose up -d --force-recreate migrate apex multichain-indexer
    ```
 
-| Network | Testnet | Mainnet |
+| Network | Testnet code | Mainnet code |
 | --- | --- | --- |
 | Ethereum | `ETHER_SEPOLIA_TESTNET` (on) | `ETHEREUM_MAINNET` |
 | Base | `BASE_SEPOLIA_TESTNET` (on) | `BASE_MAINNET` |
 | TRON | `TRON_SHASTA_TESTNET` (on) | `TRON_MAINNET` |
 | BNB Chain | `BSC_TESTNET` | `BSC_MAINNET` |
 | Polygon | `POLYGON_TESTNET` | `POLYGON_MAINNET` |
+
+This table lists the Community networks. The [network codes page](https://selfhost.fystack.io/docs/configure/networks) lists the codes for every edition.
 
 For TRON mainnet, also set `enabled: true` for `tron_mainnet` in `config.indexer.yaml`.
 

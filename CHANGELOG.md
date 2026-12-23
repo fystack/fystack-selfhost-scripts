@@ -263,7 +263,7 @@ One setup for the Community edition, on public images. No Docker login is needed
 - The rescanner is removed: it only served Solana, which the Community edition does not support.
 - `config.yaml`: removed `db.mongo`, `SOL_DEVNET` and `telegram`; `email.resend_api_key` is now `email.resend.api_key` with `email.providers`; added `ha`, `rate_limit`, `http` and `webauthn`. Links now point to the UI on port 8015.
 - Prices come from Binance by default, so a CoinMarketCap API key is no longer required.
-- `config.indexer.yaml`: fixed the TRON Shasta `network_id`, which did not match the Apex database, so deposits were ignored.
+- `config.indexer.yaml`: `network_id` now takes the network code, such as `TRON_SHASTA_TESTNET`, instead of a UUID. Configs with the correct UUID still work. Network codes need the `apex-ce:0.6.0` image published on 2026-12-23 or later: run `docker compose pull apex` before you change them. The old TRON Shasta UUID was wrong, so deposits were ignored.
 - `fystack-ignite.sh` now waits until the API and the MPC nodes are ready. A wallet created before that was never completed.
 - **Key shares are now kept in volumes.** Before, each node wrote them inside its container, and the volume stayed empty. Recreating a node container, by `docker compose down` or by changing its image, deleted them. Automatic node backups also failed, because the nodes could not write to the backup volume.
 - **`docker compose down` keeps your data.** PostgreSQL, Consul, Redis and NATS have named volumes. The MPC nodes keep each wallet's key info in Consul and cannot sign without it.

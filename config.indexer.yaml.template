@@ -22,7 +22,7 @@ defaults:
 chains:
   tron_testnet:
     enabled: true
-    network_id: "c5725221-fa98-4d6c-a6ca-8c5cd65cd884"
+    network_id: "TRON_SHASTA_TESTNET"
     internal_code: "TRON_SHASTA_TESTNET"
     type: "tron"
     start_block: 58083393
@@ -38,7 +38,7 @@ chains:
 
   tron_mainnet:
     enabled: false
-    network_id: "1c149355-0d62-4364-9a83-f21915bff50a"
+    network_id: "TRON_MAINNET"
     internal_code: "TRON_MAINNET"
     type: "tron"
     poll_interval: "8s"
