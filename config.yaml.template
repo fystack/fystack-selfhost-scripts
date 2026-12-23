@@ -93,27 +93,73 @@ price_providers:
 
 encryption_key: 82441c6785f53e02dbf97db9db2107ad # 16 bytes, replace with your value
 
-# The Community edition supports EVM and TRON networks. A network must also be in the
-# database: add its code to SEED_NETWORKS in docker-compose.yaml.
+# To use another network, set enabled to true here and add its name to SEED_NETWORKS in .env.
 networks:
   ETHER_SEPOLIA_TESTNET:
     enabled: true
-    wss_enabled: true # set to false to disable websocket indexing, use multichain-indexer instead
+    wss_enabled: true # finds deposits over websocket; the provider needs a wss address
     providers:
       - name: "publicnode"
         http: "https://ethereum-sepolia-rpc.publicnode.com"
-        wss: "wss://ethereum-sepolia-rpc.publicnode.com" # leave empty or remove if wss_enabled is false
+        wss: "wss://ethereum-sepolia-rpc.publicnode.com"
   BASE_SEPOLIA_TESTNET:
     enabled: true
-    wss_enabled: true # set to false to disable websocket indexing, use multichain-indexer instead
+    wss_enabled: true
     providers:
       - name: "publicnode"
         http: "https://base-sepolia-rpc.publicnode.com"
-        wss: "wss://base-sepolia-rpc.publicnode.com" # leave empty or remove if wss_enabled is false
+        wss: "wss://base-sepolia-rpc.publicnode.com"
   TRON_SHASTA_TESTNET:
     enabled: true
     rpc_nodes:
       - url: "https://api.shasta.trongrid.io/"
+  BSC_TESTNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://bsc-testnet-rpc.publicnode.com"
+        wss: "wss://bsc-testnet-rpc.publicnode.com"
+  POLYGON_TESTNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://polygon-amoy-bor-rpc.publicnode.com"
+        wss: "wss://polygon-amoy-bor-rpc.publicnode.com"
+  ETHEREUM_MAINNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://ethereum-rpc.publicnode.com"
+        wss: "wss://ethereum-rpc.publicnode.com"
+  BASE_MAINNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://base-rpc.publicnode.com"
+        wss: "wss://base-rpc.publicnode.com"
+  POLYGON_MAINNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://polygon-bor-rpc.publicnode.com"
+        wss: "wss://polygon-bor-rpc.publicnode.com"
+  BSC_MAINNET:
+    enabled: false
+    wss_enabled: true
+    providers:
+      - name: "publicnode"
+        http: "https://bsc-rpc.publicnode.com"
+        wss: "wss://bsc-rpc.publicnode.com"
+  TRON_MAINNET: # also enable tron_mainnet in config.indexer.yaml
+    enabled: false
+    rpc_nodes:
+      - url: "https://tron-rpc.publicnode.com/" # TronGrid needs an API key on mainnet
+
 mpc:
   signer:
     type: "local" # Options: "local" or "kms"

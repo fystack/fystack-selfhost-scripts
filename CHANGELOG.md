@@ -265,5 +265,27 @@ One setup for the Community edition, on public images. No Docker login is needed
 - Prices come from Binance by default, so a CoinMarketCap API key is no longer required.
 - `config.indexer.yaml`: fixed the TRON Shasta `network_id`, which did not match the Apex database, so deposits were ignored.
 - `fystack-ignite.sh` now waits until the API and the MPC nodes are ready. A wallet created before that was never completed.
+- **Key shares are now kept in volumes.** Before, each node wrote them inside its container, and the volume stayed empty. Recreating a node container, by `docker compose down` or by changing its image, deleted them. Automatic node backups also failed, because the nodes could not write to the backup volume.
+- **`docker compose down` keeps your data.** PostgreSQL, Consul, Redis and NATS have named volumes. The MPC nodes keep each wallet's key info in Consul and cannot sign without it.
+- `fystack-ignite.sh` keeps `node-configs/` when key shares exist, so running it again is safe. `--skip-setup` still works.
+- PostgreSQL is pinned to version 19.
+- All supported networks are in the config templates. The indexer follows `enabled` in `config.indexer.yaml`; the `CHAINS` variable is no longer used.
 
-**Upgrading an existing install has not been tested.** Back up PostgreSQL and the `dev_mpcium-node*` volumes first. Do not run `docker compose down`, and use `--skip-setup` so your node identities are kept.
+### Upgrade from an older version
+
+> [!WARNING]
+> Until step 3 has finished, your key shares exist only inside the `mpcium-node0`, `mpcium-node1` and `mpcium-node2` containers. Do not run `docker compose down`, `docker compose up` or `docker rm`, and do not prune containers.
+
+1. Stop the nodes, then back up the key shares and the database:
+
+   ```bash
+   docker stop mpcium-node0 mpcium-node1 mpcium-node2
+   for i in 0 1 2; do docker cp mpcium-node$i:/app/node$i ./backup-node$i; done
+   docker exec postgres_fystack pg_dump -U postgres custody > backup-custody.sql
+   ```
+
+2. Get this version, then move `dev/node-configs/` and `dev/.env` to the project root. Copy the new config templates and carry over your own values. Keep `encryption_key`, `jwt.secret`, `mpc.signer` and `integrity.signer` exactly as they were.
+3. Run `./fystack-ignite.sh`. It copies the key shares, the database and the Consul data into the volumes, and leaves the old database and Consul volumes in place.
+4. Remove the old containers: `docker compose up -d --remove-orphans`.
+
+The script stops without changing the database if it was made by another PostgreSQL version. In that case, restore `backup-custody.sql` into the new one. Upgrading from a version before v0.2.0 has not been tested.

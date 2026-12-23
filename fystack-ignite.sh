@@ -293,6 +293,96 @@ check_prerequisites() {
     log_success "Prerequisites check passed"
 }
 
+# Older versions kept this data in unnamed volumes, which `docker compose down` detaches.
+# Copy it into the named volume once. The old volume is left in place.
+move_to_named_volume() {
+    local container="$1" path="$2" volume="$3" required_dir="$4"
+    local project old_volume image target
+
+    old_volume=$(docker inspect "$container" --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{.Destination}}{{"\n"}}{{end}}{{end}}' 2>/dev/null | awk -v p="$path" 'index($2, p) == 1 {print $1; exit}') || true
+    project=$(docker compose config --format json | jq -r .name)
+    target="${project}_${volume}"
+    if [ -z "$old_volume" ] || [ "$old_volume" = "$target" ]; then
+        return 0
+    fi
+
+    image=$(docker inspect "$container" --format '{{.Image}}')
+    if ! docker run --rm --user 0 --entrypoint sh -v "$old_volume:/from:ro" "$image" -c "[ -d /from/$required_dir ]"; then
+        log_error "$container has data from another version, which cannot be copied to $target. Nothing was changed."
+        log_error "See the upgrade notes in CHANGELOG.md."
+        exit 1
+    fi
+    if docker volume inspect "$target" > /dev/null 2>&1; then
+        log_error "$container still uses the old volume $old_volume, but $target already exists. Nothing was changed."
+        log_error "If an earlier copy was interrupted, run 'docker volume rm $target' and start again."
+        exit 1
+    fi
+
+    log_info "Copying the data of $container to the volume $target..."
+    docker compose stop
+    docker volume create --label "com.docker.compose.project=$project" --label "com.docker.compose.volume=$volume" "$target" > /dev/null
+    if ! docker run --rm --user 0 --entrypoint sh -v "$old_volume:/from:ro" -v "$target:/to" "$image" -c "cp -a /from/. /to/"; then
+        docker volume rm "$target" > /dev/null
+        log_error "Could not copy the data of $container. The old volume $old_volume is unchanged."
+        exit 1
+    fi
+    log_success "Copied. The old volume $old_volume is still there as a backup."
+}
+
+# Older versions kept the key shares inside the node containers, so recreating one deleted them.
+move_key_shares_to_volume() {
+    local index="$1"
+    local container="mpcium-node$index"
+    local path="/app/node$index" project volume image
+
+    if ! docker inspect "$container" > /dev/null 2>&1; then
+        return 0
+    fi
+    if docker inspect "$container" --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' | grep -qx "$path"; then
+        return 0
+    fi
+    project=$(docker compose config --format json | jq -r .name)
+    volume="${project}_mpcium-node$index-db"
+    image=$(docker compose config --format json | jq -r '.services["mpcium-init"].image')
+
+    log_info "Copying the key shares of $container to the volume $volume..."
+    docker stop "$container" > /dev/null
+    if ! (set -o pipefail; docker cp "$container:$path/." - | docker run --rm -i --user 0 --entrypoint sh -v "$volume:/to" "$image" -c "tar -xf - -C /to && [ -f /to/MANIFEST ]"); then
+        log_error "Could not copy the key shares of $container. Do not remove or recreate this container: it holds the only copy."
+        exit 1
+    fi
+    log_success "Copied the key shares of $container"
+}
+
+keep_existing_data() {
+    cd "$SCRIPT_DIR"
+    local index
+    for index in $(docker ps -a --format '{{.Names}}' | sed -n 's/^mpcium-node\([0-9][0-9]*\)$/\1/p'); do
+        move_key_shares_to_volume "$index"
+    done
+    move_to_named_volume postgres_fystack /var/lib/postgresql postgres-data 19/docker
+    move_to_named_volume consul_fystack /consul/data consul-data raft
+}
+
+# New node configs come with a new password, and the old key shares cannot be opened with it.
+keep_existing_node_configs() {
+    cd "$SCRIPT_DIR"
+    local project
+    project=$(docker compose config --format json | jq -r .name)
+    if ! docker volume inspect "${project}_mpcium-node0-db" > /dev/null 2>&1; then
+        return 0
+    fi
+    if [ ! -f node-configs/node0/config.yaml ]; then
+        log_error "Key shares from an earlier start exist, but node-configs/ is missing. Restore it from your backup."
+        log_error "To delete all wallets and start over, run: docker compose down -v"
+        exit 1
+    fi
+    if [ "$SKIP_SETUP" != "true" ]; then
+        log_info "Key shares from an earlier start exist. Keeping node-configs/."
+        SKIP_SETUP=true
+    fi
+}
+
 run_setup_nodes() {
     log_info "Step 1: Generating MPCIUM node configurations..."
     
@@ -483,8 +573,8 @@ print_summary() {
     echo
     log_info "📝 Useful commands:"
     echo "  - View logs: docker compose logs -f [service_name]"
-    echo "  - Stop services: docker compose stop ('down' deletes the database)"
-    echo "  - Start again: ./fystack-ignite.sh --skip-setup"
+    echo "  - Stop services: docker compose stop"
+    echo "  - Start again: ./fystack-ignite.sh"
     echo
 }
 
@@ -534,6 +624,8 @@ main() {
     
     # Execute setup steps
     check_prerequisites
+    keep_existing_data
+    keep_existing_node_configs
     
     if [ "$SKIP_SETUP" != "true" ]; then
         run_setup_nodes

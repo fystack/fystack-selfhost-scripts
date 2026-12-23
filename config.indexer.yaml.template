@@ -36,6 +36,21 @@ chains:
       rps: 5
       burst: 8
 
+  tron_mainnet:
+    enabled: false
+    network_id: "1c149355-0d62-4364-9a83-f21915bff50a"
+    internal_code: "TRON_MAINNET"
+    type: "tron"
+    poll_interval: "8s"
+    nodes:
+      - url: "https://tron-rpc.publicnode.com/" # TronGrid needs an API key on mainnet
+    client:
+      max_retries: 5
+      retry_delay: "10s"
+    throttle:
+      rps: 5
+      burst: 8
+
 # Infrastructure services
 services:
   port: 8080
